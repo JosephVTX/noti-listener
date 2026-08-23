@@ -11,7 +11,7 @@
 ![API](https://img.shields.io/badge/API-21%20to%2035-4285F4?style=for-the-badge&logo=android&logoColor=white)
 
 ![Release](https://img.shields.io/github/v/release/JosephVTX/noti-listener?style=flat-square&color=3DDC84)
-![APK Size](https://img.shields.io/badge/APK-~44%20KB-success?style=flat-square)
+![APK Size](https://img.shields.io/badge/APK-~35%20KB-success?style=flat-square)
 ![Dependencies](https://img.shields.io/badge/dependencias-cero-orange?style=flat-square)
 ![License](https://img.shields.io/badge/licencia-MIT-blue?style=flat-square)
 ![Platform](https://img.shields.io/badge/plataforma-solo%20Android-lightgrey?style=flat-square)
@@ -28,13 +28,14 @@
 
 | | |
 |:---|:---|
-| 🔔 **Selector de apps** | Lista solo apps instaladas, con su icono (compatible con Android 11+ vía `<queries>`) |
+| 🔔 **Selector de apps** | Lista las apps instaladas con su icono — visibilidad total de paquetes en Android 11+ (`QUERY_ALL_PACKAGES` + `<queries>`) |
 | 🌐 **Webhook universal** | HTTP y HTTPS, local o público, con seguimiento de redirecciones |
-| 💾 **Cola persistente** | Guarda en disco *antes* de enviar; borra solo con respuesta `2xx`. Si falla la red → reintento automático |
+| 💾 **Cola persistente** | Guarda en disco *antes* de enviar; borra solo con respuesta `2xx`. Si falla la red → reintento automático. Escrituras serializadas (sin carreras ni corrupción) |
 | 🚫 **Cero duplicados** | ID único (`key` + huella del contenido): mensajes nuevos se envían, re-entregas idénticas se descartan |
-| ⚡ **Envío paralelo** | Pool de 4 hilos: una notificación nunca bloquea a otra |
-| ♾️ **Siempre activo** | Foreground service + `START_STICKY` + watchdog cada 15 min + autoarranque + re-bind |
-| 🪶 **Ultraligera** | ~44 KB, sin AndroidX ni librerías externas — ideal para celulares de bajos recursos |
+| ⚡ **Envío paralelo** | Pool de hilos: una notificación nunca bloquea a otra |
+| ♾️ **Siempre activo** | Foreground service + `START_STICKY` + watchdog cada 15 min (alarma exacta en Android 12+) + autoarranque + re-bind con respaldo |
+| 📱 **Multi-marca** | Autoinicio guiado para Xiaomi/MIUI/HyperOS, Huawei/EMUI, Oppo/Realme/ColorOS, vivo, OnePlus y genérico; arranque por `BOOT_COMPLETED`, `MY_PACKAGE_REPLACED` y QuickBoot de OEMs |
+| 🪶 **Ultraligera** | ~35 KB, sin AndroidX ni librerías externas — ideal para celulares de bajos recursos |
 | 🎨 **UI moderna oscura** | Puerta de permisos primero, tarjetas redondeadas, indicador de estado en vivo |
 
 ## Cómo garantiza que funcione "siempre"
@@ -44,10 +45,13 @@
 │  1. NotificationListenerService vinculado   │ ← el sistema lo mantiene
 │  2. Foreground service silencioso           │ ← prioridad alta de proceso
 │  3. START_STICKY                            │ ← reinicio tras muerte
-│  4. Watchdog (alarma cada 15 min)           │ ← revive aunque todo falle
+│  4. Watchdog (alarma exacta cada 15 min)    │ ← revive aunque todo falle,
+│                                             │   incluso en Doze / Android 12+
 │  5. Alarma de reinicio inmediato (1.5 s)    │ ← al quitar de recientes
-│  6. BOOT_COMPLETED / MY_PACKAGE_REPLACED    │ ← arranca al encender
+│  6. BOOT_COMPLETED / MY_PACKAGE_REPLACED /  │ ← arranca al encender
+│     QUICKBOOT_POWERON (OEMs)                │
 │  7. requestRebind() si se desconecta        │ ← reconexión automática
+│     + alarma de respaldo                    │
 └─────────────────────────────────────────────┘
 ```
 
@@ -103,13 +107,22 @@ Salida: `app/build/outputs/apk/release/app-release.apk` — R8 + resource shrink
 
 | Archivo | Rol |
 |---|---|
-| `NotiListenerService.kt` | Escucha notificaciones, snapshot JSON, deduplicación |
-| `WebhookQueue.kt` | Cola persistente en disco, envío paralelo, reintentos |
+| `NotiListenerService.kt` | Escucha notificaciones, snapshot JSON, deduplicación, cachés de selección y etiquetas |
+| `WebhookQueue.kt` | Cola persistente en disco (escrituras serializadas), envío paralelo, reintentos |
 | `WebhookSender.kt` | Cliente HTTP/HTTPS con redirecciones |
-| `KeepAlive.kt` | Watchdog por alarma (Doze-safe) |
-| `BootReceiver.kt` | Arranque al encender / heartbeat / reintento |
-| `Store.kt` | Respaldo local en JSONL |
+| `KeepAlive.kt` | Watchdog por alarma (Doze-safe, alarma exacta en Android 12+) |
+| `BootReceiver.kt` | Arranque al encender (BOOT/QuickBoot) + `InternalReceiver` (heartbeat/reintento/reinicio, no exportado) |
+| `Store.kt` | Respaldo local en JSONL con compactación periódica |
 | `MainActivity.kt` | UI: permisos, webhook, selector de apps |
+
+## Novedades v1.1
+
+- 🛠️ Cola de webhooks sin condiciones de carrera (un solo lock + renombrado atómico)
+- ⏰ Alarmas exactas garantizadas en Android 12+ (`USE_EXACT_ALARM` / `SCHEDULE_EXACT_ALARM`)
+- 👁️ Visibilidad total de apps instaladas (`QUERY_ALL_PACKAGES`) — el selector ve todas las apps en Android 11+
+- 📲 Autoinicio para más marcas: Oppo/Realme, vivo y OnePlus además de Xiaomi/Huawei
+- 🔒 Receptor interno no exportado (watchdog/reintentos no manipulables por otras apps)
+- ♻️ Re-bind del listener con alarma de respaldo si se desconecta
 
 ## Licencia
 

@@ -23,5 +23,10 @@ object Prefs {
         sp(c).getStringSet("selected_apps", emptySet())?.toMutableSet() ?: mutableSetOf()
 
     fun setSelectedApps(c: Context, apps: Set<String>) =
-        sp(c).edit().putStringSet("selected_apps", apps).apply()
+        sp(c).edit()
+            .putStringSet("selected_apps", apps)
+            .putLong("selected_apps_rev", sp(c).getLong("selected_apps_rev", 0L) + 1L)
+            .apply()
+
+    fun selectedAppsRev(c: Context): Long = sp(c).getLong("selected_apps_rev", 0L)
 }

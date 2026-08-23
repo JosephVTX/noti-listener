@@ -9,8 +9,18 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- watchdog preciso: API 31-32 pide este permiso, 33+ usa el automatico -->
+    <uses-permission
+        android:name="android.permission.SCHEDULE_EXACT_ALARM"
+        android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
 
-    <!-- Visibilidad de paquetes (Android 11+): ver todas las apps con lanzador -->
+    <!-- visibilidad de TODOS los paquetes en Android 11+ (necesario para el selector
+         de apps; algunas ROMs ignoran <queries> y ocultan casi todo) -->
+    <uses-permission
+        android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="QueryAllPackagesPermission" />
+
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
@@ -50,13 +60,21 @@
                 android:value="notification_listener_keepalive" />
         </service>
 
+        <!-- receptor de arranque: solo acciones del sistema (exportado obligatorio) -->
         <receiver
             android:name=".BootReceiver"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <!-- arranque rapido de algunos OEM (HTC/Alcatel/etc.) -->
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
             </intent-filter>
         </receiver>
+
+        <!-- acciones internas (watchdog/reintentos): NO accesibles desde fuera -->
+        <receiver
+            android:name=".InternalReceiver"
+            android:exported="false" />
     </application>
 </manifest>

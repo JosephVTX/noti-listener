@@ -21,6 +21,35 @@ class NotiListenerService : NotificationListenerService() {
 
     private val executor = Executors.newSingleThreadExecutor()
 
+    // cache de apps seleccionadas (evita leer SharedPreferences en cada notificacion)
+    private var cachedSelRev = -1L
+    private var cachedSelection: Set<String> = emptySet()
+
+    // cache de etiquetas de apps (evita PackageManager IPC por notificacion)
+    private val labelCache = HashMap<String, String>()
+
+    private fun selectedAppsCached(): Set<String> {
+        val rev = Prefs.selectedAppsRev(this)
+        if (rev != cachedSelRev) {
+            cachedSelRev = rev
+            cachedSelection = Prefs.selectedApps(this)
+        }
+        return cachedSelection
+    }
+
+    private fun appLabelCached(pkg: String): String? {
+        labelCache[pkg]?.let { return it }
+        return try {
+            val pm = packageManager
+            val l = pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+            if (labelCache.size > 256) labelCache.clear()
+            labelCache[pkg] = l
+            l
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         startForegroundSilent()
@@ -46,13 +75,14 @@ class NotiListenerService : NotificationListenerService() {
         if (Build.VERSION.SDK_INT >= 24) {
             requestRebind(android.content.ComponentName(this, NotiListenerService::class.java))
         }
+        // respaldo por si el rebind falla
+        scheduleRestart()
         super.onListenerDisconnected()
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         val pkg = sbn.packageName ?: return
-        val selected = Prefs.selectedApps(this)
-        if (pkg !in selected) return
+        if (pkg !in selectedAppsCached()) return
 
         // BUGFIX: apps de mensajeria (WhatsApp etc.) actualizan LA MISMA notificacion
         // con cada mensaje nuevo (misma key). Si el id fuera solo la key, los mensajes
@@ -138,9 +168,8 @@ class NotiListenerService : NotificationListenerService() {
         root.put("notification", notif)
 
         try {
-            val pm = packageManager
-            val appLabel = pm.getApplicationLabel(pm.getApplicationInfo(sbn.packageName, 0))
-            root.put("app_name", appLabel?.toString() ?: JSONObject.NULL)
+            val appLabel = appLabelCached(sbn.packageName)
+            root.put("app_name", appLabel ?: JSONObject.NULL)
         } catch (_: Exception) {
         }
         return root
@@ -212,7 +241,7 @@ class NotiListenerService : NotificationListenerService() {
             val am = getSystemService(Context.ALARM_SERVICE) as AlarmManager
             val pi = PendingIntent.getBroadcast(
                 this, 1,
-                Intent(this, BootReceiver::class.java).setAction(BootReceiver.ACTION_RESTART),
+                Intent(this, InternalReceiver::class.java).setAction(InternalReceiver.ACTION_RESTART),
                 WebhookQueue.pendingFlags()
             )
             am.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, 1500L, pi)

@@ -20,10 +20,22 @@ object KeepAlive {
             val am = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
             val pi = PendingIntent.getBroadcast(
                 c, REQUEST_CODE,
-                Intent(c, BootReceiver::class.java).setAction(BootReceiver.ACTION_HEARTBEAT),
+                Intent(c, InternalReceiver::class.java).setAction(InternalReceiver.ACTION_HEARTBEAT),
                 WebhookQueue.pendingFlags()
             )
-            if (Build.VERSION.SDK_INT >= 23) {
+            if (Build.VERSION.SDK_INT >= 31) {
+                if (am.canScheduleExactAlarms()) {
+                    am.setExactAndAllowWhileIdle(
+                        AlarmManager.RTC_WAKEUP,
+                        System.currentTimeMillis() + INTERVAL, pi
+                    )
+                } else {
+                    am.setAndAllowWhileIdle(
+                        AlarmManager.RTC_WAKEUP,
+                        System.currentTimeMillis() + INTERVAL, pi
+                    )
+                }
+            } else if (Build.VERSION.SDK_INT >= 23) {
                 try {
                     // preciso y ejecuta incluso en Doze (bateria)
                     am.setExactAndAllowWhileIdle(
@@ -31,7 +43,7 @@ object KeepAlive {
                         System.currentTimeMillis() + INTERVAL, pi
                     )
                 } catch (_: Exception) {
-                    // Android 12+ sin permiso de alarma exacta: fallback
+                    // sin permiso de alarma exacta: fallback
                     am.setAndAllowWhileIdle(
                         AlarmManager.RTC_WAKEUP,
                         System.currentTimeMillis() + INTERVAL, pi
@@ -50,7 +62,7 @@ object KeepAlive {
             val am = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
             am.cancel(PendingIntent.getBroadcast(
                 c, REQUEST_CODE,
-                Intent(c, BootReceiver::class.java).setAction(BootReceiver.ACTION_HEARTBEAT),
+                Intent(c, InternalReceiver::class.java).setAction(InternalReceiver.ACTION_HEARTBEAT),
                 WebhookQueue.pendingFlags()
             ))
         } catch (_: Exception) {
