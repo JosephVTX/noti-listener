@@ -1,25 +1,57 @@
+<div align="center">
+
+<img src="assets/icon.svg" width="120" alt="Noti Listener icon" />
+
 # Noti Listener
 
-App Android ultraligera (~44 KB) que **escucha notificaciones de las apps que elijas**, guarda el JSON crudo localmente y lo envía por POST a un **webhook** configurable. Diseñada para funcionar **siempre**: cerrada, en segundo plano y con pantalla bloqueada.
+**Escucha notificaciones de las apps que elijas y envíalas a tu webhook — siempre activo, sin duplicados.**
 
-## Caracteristicas
+![Kotlin](https://img.shields.io/badge/Kotlin-2.0-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)
+![Android](https://img.shields.io/badge/Android-5.0%20%7C%2015%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)
+![API](https://img.shields.io/badge/API-21%20to%2035-4285F4?style=for-the-badge&logo=android&logoColor=white)
 
-- **Selector de apps instaladas** con icono (nunca apps del sistema; compatible con Android antiguo y moderno gracias a `<queries>`).
-- **Webhook HTTP o HTTPS** (red local o pública), con seguimiento de redirecciones.
-- **Cola persistente sin duplicados**: cada notificación se guarda en disco *antes* de enviarse; solo se elimina si el servidor responde `2xx`. Si falla la red se reintenta automáticamente (alarma cada 60s, al reconectar y al reiniciar).
-- **Anti-duplicado garantizado**: ID único por notificación (`key` + huella del contenido). Las actualizaciones de una misma notificación (p. ej. mensajes nuevos de WhatsApp) sí se envían; las re-entregas idénticas se descartan.
-- **Envío en paralelo** (pool de 4 hilos): una notificación no bloquea a otra.
-- **Siempre activo**:
-  - `NotificationListenerService` vinculado por el sistema.
-  - Foreground service silencioso + `START_STICKY`.
-  - Watchdog por alarma cada 15 min (`setExactAndAllowWhileIdle`, con fallback para Android 12+).
-  - Reinicio inmediato al quitar de recientes.
-  - Arranque automático al encender el teléfono y tras actualizar la app.
-- **UI moderna oscura** con puerta de permisos: hasta conceder el acceso a notificaciones no se muestra el resto.
+![Release](https://img.shields.io/github/v/release/JosephVTX/noti-listener?style=flat-square&color=3DDC84)
+![APK Size](https://img.shields.io/badge/APK-~44%20KB-success?style=flat-square)
+![Dependencies](https://img.shields.io/badge/dependencias-cero-orange?style=flat-square)
+![License](https://img.shields.io/badge/licencia-MIT-blue?style=flat-square)
+![Platform](https://img.shields.io/badge/plataforma-solo%20Android-lightgrey?style=flat-square)
+
+</div>
+
+---
+
+## ¿Qué hace?
+
+> Captura las notificaciones de las apps que selecciones, guarda el **JSON crudo** tal como lo entrega Android y lo envía por **POST a tu webhook** (HTTP o HTTPS, red local o pública). Funciona **siempre**: cerrada, en segundo plano, con pantalla bloqueada e incluso reiniciando el teléfono.
+
+## Características
+
+| | |
+|:---|:---|
+| 🔔 **Selector de apps** | Lista solo apps instaladas, con su icono (compatible con Android 11+ vía `<queries>`) |
+| 🌐 **Webhook universal** | HTTP y HTTPS, local o público, con seguimiento de redirecciones |
+| 💾 **Cola persistente** | Guarda en disco *antes* de enviar; borra solo con respuesta `2xx`. Si falla la red → reintento automático |
+| 🚫 **Cero duplicados** | ID único (`key` + huella del contenido): mensajes nuevos se envían, re-entregas idénticas se descartan |
+| ⚡ **Envío paralelo** | Pool de 4 hilos: una notificación nunca bloquea a otra |
+| ♾️ **Siempre activo** | Foreground service + `START_STICKY` + watchdog cada 15 min + autoarranque + re-bind |
+| 🪶 **Ultraligera** | ~44 KB, sin AndroidX ni librerías externas — ideal para celulares de bajos recursos |
+| 🎨 **UI moderna oscura** | Puerta de permisos primero, tarjetas redondeadas, indicador de estado en vivo |
+
+## Cómo garantiza que funcione "siempre"
+
+```
+┌─────────────────────────────────────────────┐
+│  1. NotificationListenerService vinculado   │ ← el sistema lo mantiene
+│  2. Foreground service silencioso           │ ← prioridad alta de proceso
+│  3. START_STICKY                            │ ← reinicio tras muerte
+│  4. Watchdog (alarma cada 15 min)           │ ← revive aunque todo falle
+│  5. Alarma de reinicio inmediato (1.5 s)    │ ← al quitar de recientes
+│  6. BOOT_COMPLETED / MY_PACKAGE_REPLACED    │ ← arranca al encender
+│  7. requestRebind() si se desconecta        │ ← reconexión automática
+└─────────────────────────────────────────────┘
+```
 
 ## Formato del JSON enviado
-
-POST `Content-Type: application/json` con los datos tal como los entrega Android:
 
 ```json
 {
@@ -44,32 +76,28 @@ POST `Content-Type: application/json` con los datos tal como los entrega Android
       "android.text": "Hola, ¿cómo estás?",
       "android.bigText": "Hola, ¿cómo estás?"
     },
-    "actions": [ { "title": "Responder" } ]
+    "actions": [{ "title": "Responder" }]
   }
 }
 ```
 
-## Requisitos
+## Instalación
 
-- Android **5.0+ (API 21)** — funciona en versiones antiguas y modernas.
-
-## Uso
-
-1. Instala el APK (`app/build/outputs/apk/release/app-release.apk`).
-2. Concede **acceso a notificaciones** (la app te lleva directo a Ajustes).
-3. Excluye la app de la **optimización de batería** y activa el **autoinicio** (Xiaomi/Huawei) si aplica.
-4. Escribe la URL del webhook y pulsa **Guardar**. Usa **Probar webhook** para verificar.
-5. Marca las apps cuyas notificaciones quieres capturar.
+1. Descarga el APK desde [Releases](https://github.com/JosephVTX/noti-listener/releases/latest).
+2. Abre la app → concede el **acceso a notificaciones** (te lleva directo a Ajustes; la app no continúa sin este permiso).
+3. Pulsa **Excluir de batería** y, en Xiaomi/Huawei, también **Permitir autoinicio**.
+4. Escribe la URL del webhook → **Guardar** → usa **Probar webhook** para verificar.
+5. Marca las apps cuyas notificaciones quieres capturar. Listo.
 
 ## Compilar
 
-Requiere JDK 17+ y Android SDK (API 35).
+Requiere JDK 17+ y Android SDK (API 35):
 
 ```bash
 gradle assembleRelease
 ```
 
-Salida: `app/build/outputs/apk/release/app-release.apk` (R8 + resource shrinking, sin dependencias externas — solo Kotlin stdlib).
+Salida: `app/build/outputs/apk/release/app-release.apk` — R8 + resource shrinking, firmado con clave debug para instalar directamente.
 
 ## Arquitectura
 
@@ -78,13 +106,19 @@ Salida: `app/build/outputs/apk/release/app-release.apk` (R8 + resource shrinking
 | `NotiListenerService.kt` | Escucha notificaciones, snapshot JSON, deduplicación |
 | `WebhookQueue.kt` | Cola persistente en disco, envío paralelo, reintentos |
 | `WebhookSender.kt` | Cliente HTTP/HTTPS con redirecciones |
-| `KeepAlive.kt` | Watchdog por alarma |
+| `KeepAlive.kt` | Watchdog por alarma (Doze-safe) |
 | `BootReceiver.kt` | Arranque al encender / heartbeat / reintento |
-| `Store.kt` | Respaldo local (JSONL) |
+| `Store.kt` | Respaldo local en JSONL |
 | `MainActivity.kt` | UI: permisos, webhook, selector de apps |
-
-Sin AndroidX ni librerías de terceros: máximo rendimiento en celulares de bajos recursos.
 
 ## Licencia
 
-MIT
+[MIT](LICENSE)
+
+---
+
+<div align="center">
+
+**⬇️ Descarga el APK aquí: [Latest Release](https://github.com/JosephVTX/noti-listener/releases/latest)**
+
+</div>
